@@ -1,0 +1,121 @@
+npm init -y
+npm install express mongoose cors dotenv passport jsonwebtoken bcryptjstravel-diary/
+├── backend/
+│   ├── models/
+│   │   ├── User.js
+│   │   └── Travel.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   └── travelRoutes.js
+│   ├── controllers/
+│   │   ├── userController.js
+│   │   └── travelController.js
+│   ├── config/
+│   │   ├── db.js
+│   │   └── passportConfig.js
+│   ├── app.js
+│   └── package.json
+└── frontend/
+    ├── src/
+    │   ├── components/
+    │   │   ├── LoginForm.js
+    │   │   ├── RegisterForm.js
+    │   │   ├── TravelList.js
+    │   │   ├── CreateTravel.js
+    │   │   └── ViewTravel.js
+    │   ├── App.js
+    │   └── index.js
+    ├── public/
+    └── package.jsonconst mongoose = require('mongoose');
+
+const UserSchema = new mongoose.Schema({
+  username: { type: String, required: true },
+  email: { type: String, unique: true, required: true },
+  password: { type: String, required: true }
+});
+
+module.exports = mongoose.model('User', UserSchema)const mongoose = require('mongoose');
+
+const TravelSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: { type: String },
+  location: {
+    lat: Number,
+    lng: Number
+  },
+  images: [{ type: String }],
+  cost: Number,
+  culturalSites: [{ type: String }],
+  placesToVisit: [{ type: String }]
+}, { timestamps: true });
+
+module.exports = mongoose.model('Travel', TravelSchema);// POST /auth/register
+exports.register = async (req, res) => {
+  const { username, email, password } = req.body;
+  // Логика регистрации
+};
+
+// POST /auth/login
+exports.login = async (req, res) => {
+  const { email, password } = req.body;
+  // Логика авторизации
+};// GET /api/travels
+exports.getAllTraces = async (req, res) => {
+  try {
+    const travels = await Travel.find();
+    return res.status(200).json(travels);
+  } catch (err) {
+    console.error(err.message);
+    return res.status(500).send("Server Error");
+  }
+};
+
+// POST /api/create-travel
+exports.createTravel = async (req, res) => {
+  try {
+    const travel = new Travel(req.body);
+    await travel.save();
+    return res.status(201).json({ message: 'Travel created' });
+  } catch (err) {
+    console.error(err.message);
+    return res.status(500).send("Server Error");
+  }
+};import React from 'react';
+import axios from 'axios';
+
+class CreateTravel extends React.Component {
+  constructor(props) {
+    super(props
+ this.state = {
+      title: '',
+      description: '',
+      location: {},
+      images: [],
+      cost: null,
+      culturalSites: []
+    };
+  }
+
+  handleSubmit = async e => {
+    e.preventDefault();
+    try {
+      const response = await axios.post('/api/create-travel', this.state);
+      if(response.data.message === 'Travel created') {
+        alert('Путешествие успешно создано!');
+      }
+    } catch(error) {
+      console.log(error.response);
+    }
+  };
+
+  render() {
+    return (
+      <form onSubmit={this.handleSubmit}>
+        {/* Поля ввода */}
+        <button type="submit">Создать путешествие</button>
+      </form>
+    );
+  }
+}
+
+export default CreateTravel;
