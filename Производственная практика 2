@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Bookstore</title>
+    <!-- Подключение стилей -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+<div class="container">
+    <h1>Каталог книг</h1>
+    <div class="sort-by">
+        <label for="category">Категория:</label>
+        <select id="category"></select>
+        
+        <label for="author">Автор:</label>
+        <input type="text" id="author"/>
+        
+        <button onclick="filterBooks()">Фильтровать</button>
+    </div>
+    
+    <table id="book-list">
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Автор</th>
+                <th>Год издания</th>
+                <th>Цена</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+<script src="/static/js/main.js"></script>
+</body>
+</html>fetch('/api/categories').then(response => response.json()).then(data => {
+    const select = document.getElementById('category');
+    data.forEach(category => {
+        let option = document.createElement('option');
+        option.value = category.id;
+        option.textContent = category.name;
+        select.appendChild(option);
+    });
+});
+
+// Фильтрация книг по выбранным параметрам
+async function filterBooks() {
+    const categorySelect = document.getElementById('category');
+    const selectedCategory = categorySelect.options[categorySelect.selectedIndex].value;
+    const authorInput = document.getElementById('author').value.trim();
+
+    // Запрашиваем отфильтрованные книги с сервера
+    fetch(`/api/books?category=${selectedCategory}&author=${authorInput}`).then(response => response.json())
+        .then(data => renderBooks(data));
+}function renderBooks(books) {
+    const tbody = document.querySelector('#book-list tbody');
+    tbody.innerHTML = '';
+
+    books.forEach(book => {
+        let row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${book.title}</td>
+            <td>${book.author}</td>
+            <td>${book.year_written}</td>
+            <td>$ ${book.price.toFixed(2)}</td>
+            <td><a href="#" onclick="rentBook( ${book.id})">Взять книгу</a></td>
+        `;
+        tbody.appendChild(row);
+    });
+}function rentBook(bookId) {
+    if (!confirm("Вы действительно хотите арендовать данную книгу?")) return;
+
+    fetch(`/api/rental/${bookId}`, { method: 'POST', headers: {'Content-Type': 'application/json'} })
+        .then(response => response.json())
+        .then(data => alert(`Книга арендована до ${data.rentalEndDate}`))
+        .catch(error => console.error(error));
+}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ-панель</title>
+    <link rel="stylesheet" href="/static/css/admin-styles.css">
+</head>
+<body>
+<h1>Панель администратора</h1>
+<div class="form-container">
+    <form onsubmit="addBook(event)" action="#">
+        <label for="title">Название книги:</label>
+        <input type="text" id="title" required/>
+        
+        <label for="author">Автор:</label>
+        <input type="text" id="author" required/>
+        
+        <label for="year_written">Год издания:</label>
+        <input type="number" id="year_written" min="1000" max="2025" required/>
+        
+        <label for="price">Цена ( $ ):</label>
+        <input type="number" step="0.01" id="price" required/>
+        
+        <label for="category">Категория:</label>
+        <select id="category"></select>
+        
+        <button type="submit">Добавить книгу</button>
+    </form>
+</div>
+
+<!-- Таблица существующих книг -->
+<div class="book-table">
+    <h2>Список книг</h2>
+    <table id="admin-book-list">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th>Автор</th>
+                <th>Год издания</th>
+                <th>Цена</th>
+                <th>Доступность</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script src="/static/js/admin.js"></script>
+</body>
+</html>document.addEventListener('DOMContentLoaded', () => {  fetch('/api/categories').then(response => response.json()).then(data => {
+        const select = document.getElementById('category');
+        data.forEach(category => {
+            let option = document.createElement('option');
+            option.value = category.id;
+            option.textContent = category.name;
+            select.appendChild(option);
+        });
+    });   async function addBook(e) {
+        e.preventDefault(); // Предотвращаем отправку формы обычным способом
+        const formData = new FormData(document.forms[0]);
+        await fetch('/api/add_book', {
+            method: 'POST',
+            body: JSON.stringify(Object.fromEntries(formData)),
+            headers: {'Content-Type': 'application/json'}
+        }).then(response => response.json());
+    }  loadBooksTable();   async function updateAvailability(bookId, availability) {
+        await fetch(`/api/update_availability/${bookId}/${availability}`, {method: 'PUT'});
+        loadBooksTable();
+    }
+  async function deleteBook(bookId) {
+        if (!confirm("Удалить книгу?")) return;
+        await fetch(`/api/delete_book/${bookId}`, {method: 'DELETE'});
+        loadBooksTable();
+    }    async function loadBooksTable() {
+        const tableBody = document.querySelector('#admin-book-list tbody');
+        tableBody.innerHTML = ''; // Очищаем таблицу перед загрузкой новых данных
+
+        fetch('/api/all_books').then(response => response.json()).then(data => {
+            data.forEach(book => {
+                let row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${book.id}</td>
+                    <td>${book.title}</td>
+                    <td>${book.author}</td>
+                    <td>${book.year_written}</td>
+                    <td>$ ${book.price.toFixed(2)}</td>
+                    <td>${book.available ? 'Да' : 'Нет'}</td>
+                    <td>
+                        <button onclick="updateAvailability( ${book.id}, !${book.available})">Изменить доступность</button>
+                        <button onclick="deleteBook( ${book.id})">Удалить</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        });
+    }
+});const schedule = require('node-schedule'); // Пакет node-schedule для планирования заданий
+schedule.scheduleJob('* * * * *', async () => {
+    try {
+        const expiredRentals = await Rental.find({ rentalEndDate: {$lt: Date.now()} }); // Выбор просроченных записей
+        expiredRentals.forEach(rental => {
+            notifyUser(rental.user_id); // Уведомляем пользователя
+            rental.delete(); // Удаляем запись аренды
+        });
+    } catch (err) {
+        console.error(err);
+    }
+});async function notifyUser(userId) {
+    const user = await User.findOne({ _id: userId });
+    sendEmail(user.email, 'Срок аренды вашей книги подошел к концу.', 'Просьба вернуть книгу.');
+}
